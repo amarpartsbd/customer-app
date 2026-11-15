@@ -68,6 +68,19 @@ class StoreState extends ChangeNotifier {
     return ((p['price'] ?? 0) as num).toDouble() * qty;
   }
 
+  /// Headline price: 1 kg (or 1 piece/set/litre). The server sends it; older servers don't,
+  /// so fall back to the same rule.
+  static double unitPriceOf(Map<String, dynamic> p) => ((p['unit_price'] ?? priceFor(p, 1)) as num).toDouble();
+
+  /// The shop's own minimum order (e.g. ducks 2 kg), or 0.
+  static double minOrderOf(Map<String, dynamic> p) => ((p['min_order'] ?? 0) as num).toDouble();
+
+  /// Old price for 1 kg / 1 piece, or 0.
+  static double unitCompareOf(Map<String, dynamic> p) {
+    final rate = ((p['compare_price'] ?? 0) as num).toDouble();
+    return rate > unitPriceOf(p) ? rate : 0;
+  }
+
   /// Compare-at (old) price for a quantity, or 0.
   static double compareFor(Map<String, dynamic> p, num qty) {
     final rate = ((p['compare_price'] ?? 0) as num).toDouble();

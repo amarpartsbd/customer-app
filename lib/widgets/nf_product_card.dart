@@ -3,12 +3,11 @@ import 'package:provider/provider.dart';
 import '../screens/product_screen.dart';
 import '../skin.dart';
 import '../state/store_state.dart';
-import 'animated_money.dart';
 
 /// Product card in the Nogor Farm look — mirrors the website's card: photo with the gold
 /// discount stamp (and the "A product of …" label for chicken), English name + Bangla name,
-/// ±50 g tag for weight items, red price that rolls when the amount changes, the amount
-/// chooser (500 g / 1 kg / 2 kg or the admin's own options) and "ব্যাগে যোগ করুন".
+/// ±50 g tag for weight items, the red 1 kg price with what the chosen amount comes to, the
+/// amount chooser (500 g / 1 kg / 2 kg or the admin's own options) and "ব্যাগে যোগ করুন".
 class NfProductCard extends StatefulWidget {
   const NfProductCard({super.key, required this.product, this.onAdded});
   final Map<String, dynamic> product;
@@ -43,8 +42,10 @@ class _NfProductCardState extends State<NfProductCard> {
   Widget build(BuildContext context) {
     final state = context.watch<StoreState>();
 
-    final price = StoreState.priceFor(p, _qty);
-    final cmp = StoreState.compareFor(p, _qty);
+    // Headline = 1 kg (or 1 piece) price; the line under it says what the chosen amount comes to.
+    final unitPrice = StoreState.unitPriceOf(p);
+    final unitCmp = StoreState.unitCompareOf(p);
+    final pick = bnPick(_qty, p, StoreState.priceFor(p, _qty), state.currency);
     final pct = (p['discount_percent'] ?? 0) as int;
     final img = p['image']?.toString();
     final nameEn = (p['name_en'] ?? p['name'] ?? '').toString();
@@ -117,17 +118,23 @@ class _NfProductCardState extends State<NfProductCard> {
                   ),
               ]),
               const SizedBox(height: 6),
-              // Price (rolls when the amount changes) + old price
+              // 1 kg price + old price, then what the chosen amount comes to
               Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                AnimatedMoney(price, style: Nf.t(20, w: FontWeight.w700, color: Nf.red, height: 1.1)),
+                Text(state.fmt(unitPrice), style: Nf.t(20, w: FontWeight.w700, color: Nf.red, height: 1.1)),
                 const SizedBox(width: 4),
-                Flexible(child: Text('/ ${bnQty(_qty, p)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: Nf.t(11.5, color: Nf.muted2))),
+                Text('/ ${bnUnit(p)}', maxLines: 1, style: Nf.t(11.5, color: Nf.muted2)),
+                if (unitCmp > 0) ...[
+                  const SizedBox(width: 6),
+                  Flexible(child: Text(state.fmt(unitCmp), maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: Nf.t(12, color: Nf.faint, deco: TextDecoration.lineThrough))),
+                ],
               ]),
               SizedBox(
-                height: 16,
-                child: cmp > 0
-                    ? AnimatedMoney(cmp, style: Nf.t(12, color: Nf.faint, deco: TextDecoration.lineThrough))
-                    : null,
+                height: 17,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
+                  child: Text(pick, key: ValueKey(pick), maxLines: 1, overflow: TextOverflow.ellipsis, style: Nf.t(11.5, w: FontWeight.w600, color: Nf.green, height: 1.4)),
+                ),
               ),
               const Spacer(),
               if (_presets.isNotEmpty) _chooser(),

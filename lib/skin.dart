@@ -49,6 +49,22 @@ String _trim(num q) {
 }
 
 /// Quantity label like the website: ৫০০ গ্রাম · ১ কেজি · ১.৫ কেজি · ২ পিস.
+/// The selling unit for a "per" price: কেজি for weight items, else the product's unit (পিস/সেট/লিটার).
+String bnUnit(Map<String, dynamic> product) {
+  if (product['sold_by_weight'] == true) return 'কেজি';
+  final unit = (product['unit_bn'] ?? product['unit'] ?? '').toString().trim();
+  return unit.isNotEmpty ? unit : 'পিস';
+}
+
+/// What a chosen amount comes to, shown under the 1 kg price: "সর্বনিম্ন ২ কেজি = ৳৭৬০",
+/// "২.৫ কেজি = ৳৯৫০"; empty for exactly 1 kg / 1 piece.
+String bnPick(num q, Map<String, dynamic> product, num total, String cur) {
+  if ((q - 1).abs() < 0.0005) return '';
+  final min = ((product['min_order'] ?? 0) as num);
+  final lead = min > 0 && (q - min).abs() < 0.0005 ? 'সর্বনিম্ন ' : '';
+  return '$lead${bnQty(q, product)} = ${bnMoney(cur, total)}';
+}
+
 String bnQty(num q, Map<String, dynamic> product) {
   if (product['sold_by_weight'] == true) {
     return q < 1 ? '${bnDigits((q * 1000).round())} গ্রাম' : '${bnDigits(_trim(q))} কেজি';

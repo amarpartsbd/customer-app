@@ -39,7 +39,9 @@ class _NfProductViewState extends State<NfProductView> {
     final state = context.watch<StoreState>();
     final cfg = state.config;
     final price = StoreState.priceFor(p, _qty);
-    final cmp = StoreState.compareFor(p, _qty);
+    final unitPrice = StoreState.unitPriceOf(p);
+    final unitCmp = StoreState.unitCompareOf(p);
+    final minOrder = StoreState.minOrderOf(p);
     final presets = (p['presets'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e)).toList();
     final weight = p['sold_by_weight'] == true;
     final step = StoreState.stepOf(p);
@@ -127,24 +129,32 @@ class _NfProductViewState extends State<NfProductView> {
           ],
         ]),
         const SizedBox(height: 10),
-        // Price (rolls when the amount changes), old price and saving
+        // Price for 1 kg (or 1 piece), old price and saving
         Wrap(crossAxisAlignment: WrapCrossAlignment.end, spacing: 8, runSpacing: 2, children: [
-          AnimatedMoney(price, style: Nf.t(38, w: FontWeight.w700, color: Nf.red, height: 1.1)),
-          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('/ ${bnQty(_qty, p)}', style: Nf.t(14, color: Nf.muted2))),
-          if (cmp > 0) ...[
-            Padding(padding: const EdgeInsets.only(bottom: 6), child: AnimatedMoney(cmp, style: Nf.t(14, color: const Color(0xFF56665C), deco: TextDecoration.lineThrough))),
+          Text(state.fmt(unitPrice), style: Nf.t(38, w: FontWeight.w700, color: Nf.red, height: 1.1)),
+          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('/ ${bnUnit(p)}', style: Nf.t(14, color: Nf.muted2))),
+          if (unitCmp > 0) ...[
+            Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(state.fmt(unitCmp), style: Nf.t(14, color: const Color(0xFF56665C), deco: TextDecoration.lineThrough))),
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                AnimatedMoney(cmp - price, style: Nf.t(20, w: FontWeight.w700, color: Nf.green)),
+                Text(state.fmt(unitCmp - unitPrice), style: Nf.t(20, w: FontWeight.w700, color: Nf.green)),
                 const SizedBox(width: 4),
-                Text('সাশ্রয়', style: Nf.t(13, color: Nf.muted2)),
+                Text('সাশ্রয় / ${bnUnit(p)}', style: Nf.t(13, color: Nf.muted2)),
               ]),
             ),
           ],
         ]),
         const SizedBox(height: 18),
-        Text('কতটুকু লাগবে?', style: Nf.t(16, w: FontWeight.w600)),
+        Row(children: [
+          Expanded(child: Text('কতটুকু লাগবে?', style: Nf.t(16, w: FontWeight.w600))),
+          if (minOrder > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xFFFFF4D6), borderRadius: BorderRadius.circular(20)),
+              child: Text('সর্বনিম্ন অর্ডার ${bnQty(minOrder, p)}', style: Nf.t(12.5, w: FontWeight.w600, color: const Color(0xFF7A5300))),
+            ),
+        ]),
         const SizedBox(height: 10),
         if (presets.isNotEmpty)
           GridView.count(
@@ -168,6 +178,16 @@ class _NfProductViewState extends State<NfProductView> {
               Text('পরিমাণ বাড়াতে/কমাতে + বা − চাপুন', style: Nf.t(11, color: Nf.muted2)),
             ])),
             _stepBtn(Icons.add_rounded, Nf.green, Colors.white, () => _set(_qty + step)),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        // What the chosen amount comes to (rolls when it changes)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(color: Nf.pill, borderRadius: BorderRadius.circular(10)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Expanded(child: Text('মোট দাম (${bnQty(_qty, p)})', style: Nf.t(14, color: Nf.muted2))),
+            AnimatedMoney(price, style: Nf.t(24, w: FontWeight.w700, color: Nf.red, height: 1.15)),
           ]),
         ),
         if (weight) ...[
